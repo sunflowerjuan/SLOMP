@@ -103,9 +103,6 @@ export class AssistantToolsService {
     rows: PaymentOrderFileRow[],
     now: Date = new Date(),
   ): Promise<AssistantSettlement[]> {
-    if (rows.length > MAX_UNLISTED_ROWS) {
-      throw invalid(`At most ${MAX_UNLISTED_ROWS} rows.`);
-    }
     const listed = new Map<string, Set<number>>();
     for (const { cadastralCode, period } of rows) {
       const code = cadastralCode.trim();
