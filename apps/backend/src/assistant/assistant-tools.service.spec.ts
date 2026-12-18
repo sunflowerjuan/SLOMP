@@ -191,18 +191,19 @@ describe('AssistantToolsService.findUnlistedPeriods', () => {
     expect(JSON.stringify(result)).not.toMatch(PERSONAL_FIELDS);
   });
 
-  it('rejects more than 5000 rows', async () => {
+  // The payment orders import passes the whole file (the real Páez one has
+  // 10,917 rows); the 5000 cap of the chat payload lives in the message DTO.
+  it('handles more rows than a chat message can carry', async () => {
     const prisma = buildPrisma();
     const tools = new AssistantToolsService(prisma as never);
     const rows = Array.from({ length: MAX_UNLISTED_ROWS + 1 }, (_, i) => ({
-      cadastralCode: CODE,
-      period: 1980 + (i % 40),
+      cadastralCode: `${CODE}${i}`,
+      period: 2020,
     }));
 
     await expect(
       tools.findUnlistedPeriods(MUNICIPALITY_ID, rows),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.settlement.findMany).not.toHaveBeenCalled();
+    ).resolves.toEqual([]);
   });
 });
 
