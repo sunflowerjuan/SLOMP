@@ -12,7 +12,11 @@ import type {
 import { listTaxRollImports } from "../../api/taxRoll";
 import { ZipJobPanel } from "../../components/ui/ZipJobPanel";
 import type { ZipJobNotice } from "../../components/ui/ZipJobPanel";
-import { availableUntil, incompleteDocuments } from "../../domain/pdfJob";
+import {
+  availableUntil,
+  incompleteDocuments,
+  pdfJobPhaseText,
+} from "../../domain/pdfJob";
 import { formatNumber } from "../../utils/formatCount";
 import { usePdfJob } from "../../hooks/usePdfJob";
 
@@ -182,6 +186,21 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
                 Date.parse(ready.createdAt) >= lastImportAt),
             onDownload: () => void pdfJob.download(ready),
           };
+          // Its job is running: the row shows it, with the time left.
+          const running = pdfJob.active && job?.kind === kind;
+          const progress = running
+            ? {
+                text: [
+                  pdfJobPhaseText(job, pdfJob.progress),
+                  pdfJob.reconnecting
+                    ? "Reintentando…"
+                    : job.status === "RUNNING" && pdfJob.eta,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                percent: pdfJob.progress,
+              }
+            : undefined;
           return {
             id: kind,
             label: KIND_TEXT[kind].label,
@@ -191,11 +210,13 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
             starting: startingKind === kind,
             onGenerate: () => void handleGenerate(kind),
             zip,
+            progress,
           };
         })
       }
-      extraAction={{
-        label: "Generar resoluciones sin descargar ZIP",
+      headerAction={{
+        label: "Generar resoluciones",
+        description: "Generar resoluciones sin descargar ZIP",
         // Only while there are resolutions left to create.
         hidden:
           !counts ||
@@ -203,7 +224,7 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
         starting: issuing,
         onClick: () => void handleIssueResolutions(),
       }}
-      reserveStatus
+      compact
       countsRequest={{
         loading: countsLoading,
         loadingLabel: "Cargando liquidaciones pendientes",

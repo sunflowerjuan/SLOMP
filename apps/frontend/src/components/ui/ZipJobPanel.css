@@ -83,33 +83,37 @@
   animation: rise-in var(--duration-base) var(--ease-out) backwards;
 }
 
-/* Its notices are read whole: no inner scroll box. */
-.ui-zip-panel .ui-notice {
-  max-height: none;
-  overflow: visible;
-}
-
-/* The extra button's row and the progress/notice area keep their height with
-   or without content, so the panel is always the same size. */
-.ui-zip-panel__extra {
+/* The header holds the button when there is one and keeps its height when
+   there is not. */
+.ui-zip-panel .ui-card__heading {
   min-height: 40px;
 }
 
-.ui-zip-panel__status {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-  min-height: 7rem;
+.ui-zip-panel__row {
+  position: relative;
 }
 
-/* "Ver detalle" inside a notice. */
-.ui-zip-panel__link {
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  cursor: pointer;
+/* A running job: a bar on the bottom edge of its row, over the divider. */
+.ui-zip-panel__progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  background: var(--semantic-border);
+}
+
+.ui-zip-panel__progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--semantic-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.ui-zip-panel__row > div > span {
+  font-variant-numeric: tabular-nums;
 }

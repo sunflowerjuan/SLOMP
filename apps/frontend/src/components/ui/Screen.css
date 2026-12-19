@@ -70,19 +70,16 @@
   min-width: 0;
 }
 
-/* The panel is as tall as its content and the upload area follows it, so no
-   notice or row is cut off. Only a long list of incomplete documents scrolls,
-   inside its own box. */
+/* The side panel is as tall as its content, so nothing in it scrolls or is
+   cut off. */
 .ui-screen__input-row > :not(:first-child) {
-  flex: 0 0 30rem;
+  flex: 0 0 35rem;
 }
 
-/* The upload area takes the height of the panel beside it, up to a limit: a
-   tall panel (a notice with a list) must not push the button off the screen. */
+/* The upload area takes the height of the panel beside it. */
 @media (--above-shell) {
   .ui-screen__input-row .ui-dropzone {
     flex: 1;
     min-height: 220px;
-    max-height: 20rem;
   }
 }
