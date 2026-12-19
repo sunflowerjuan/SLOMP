@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, getErrorMessage } from "../../api/ApiError";
 import {
   getPendingLiquidationCounts,
+  issueLiquidationResolutions,
   startLiquidationsJob,
 } from "../../api/pdfJobs";
 import type {
@@ -12,6 +13,7 @@ import { listTaxRollImports } from "../../api/taxRoll";
 import { ZipJobPanel } from "../../components/ui/ZipJobPanel";
 import type { ZipJobNotice } from "../../components/ui/ZipJobPanel";
 import { availableUntil, incompleteDocuments } from "../../domain/pdfJob";
+import { formatNumber } from "../../utils/formatCount";
 import { usePdfJob } from "../../hooks/usePdfJob";
 
 interface BulkZipPanelProps {
@@ -46,9 +48,7 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
     null,
   );
   const [notice, setNotice] = useState<ZipJobNotice | null>(null);
-  // Kinds still to generate after the running job, for "sin descargar ZIP".
-  const queueRef = useRef<LiquidationKind[]>([]);
-  const startNextRef = useRef<() => void>(() => undefined);
+  const [issuing, setIssuing] = useState(false);
 
   const loadCounts = useCallback(async (signal?: AbortSignal) => {
     setCountsLoading(true);
@@ -69,19 +69,8 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
     }
   }, []);
 
-  const pdfJob = usePdfJob("LIQUIDACION", (settled) => {
-    void loadCounts();
-    if (settled.status === "DONE") startNextRef.current();
-    else queueRef.current = [];
-  });
+  const pdfJob = usePdfJob("LIQUIDACION", () => void loadCounts());
   const { job } = pdfJob;
-
-  useEffect(() => {
-    startNextRef.current = () => {
-      const next = queueRef.current.shift();
-      if (next) void handleGenerate(next, false);
-    };
-  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,35 +81,37 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
     };
   }, [loadCounts, refreshKey]);
 
-  async function handleGenerate(kind: LiquidationKind, autoDownload = true) {
+  // What kept resolutions or a job from being generated, as the panel shows it.
+  function showFailure(caught: unknown) {
+    const code = caught instanceof ApiError ? caught.code : null;
+    if (code === "NO_PENDING_LIQUIDATIONS") {
+      setNotice({
+        variant: "info",
+        text: getErrorMessage(caught),
+        documents: [],
+      });
+    } else if (code === "BULK_GENERATION_IN_PROGRESS") {
+      // Started from another tab, by another Administrator or for payment
+      // orders: show what is running.
+      pdfJob.adoptRunning();
+    } else {
+      setNotice({
+        variant: "error",
+        text: getErrorMessage(caught),
+        documents:
+          caught instanceof ApiError ? incompleteDocuments(caught.details) : [],
+      });
+    }
+  }
+
+  async function handleGenerate(kind: LiquidationKind) {
     setNotice(null);
     pdfJob.discardFinished();
     setStartingKind(kind);
     try {
-      pdfJob.follow(await startLiquidationsJob(kind), kind, autoDownload);
+      pdfJob.follow(await startLiquidationsJob(kind), kind);
     } catch (caught) {
-      queueRef.current = [];
-      const code = caught instanceof ApiError ? caught.code : null;
-      if (code === "NO_PENDING_LIQUIDATIONS") {
-        setNotice({
-          variant: "info",
-          text: getErrorMessage(caught),
-          documents: [],
-        });
-      } else if (code === "BULK_GENERATION_IN_PROGRESS") {
-        // Started from another tab, by another Administrator or for payment
-        // orders: show what is running.
-        pdfJob.adoptRunning();
-      } else {
-        setNotice({
-          variant: "error",
-          text: getErrorMessage(caught),
-          documents:
-            caught instanceof ApiError
-              ? incompleteDocuments(caught.details)
-              : [],
-        });
-      }
+      showFailure(caught);
       void loadCounts();
     } finally {
       setStartingKind(null);
@@ -130,10 +121,38 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
   const countOf = (kind: LiquidationKind) =>
     counts && (kind === "NORMAL" ? counts.normal : counts.prescriptionRisk);
 
-  // Generates every pending kind one after the other, none of them downloads.
-  function handleGenerateWithoutZip() {
-    queueRef.current = KINDS.filter((kind) => (countOf(kind) ?? 0) > 0);
-    startNextRef.current();
+  // Issues the pending resolutions of every kind, with no PDF and no ZIP.
+  async function handleIssueResolutions() {
+    setNotice(null);
+    pdfJob.discardFinished();
+    setIssuing(true);
+    let issued = 0;
+    try {
+      for (const kind of KINDS) {
+        try {
+          issued += (await issueLiquidationResolutions(kind)).resolutions;
+        } catch (caught) {
+          // A kind with nothing new to issue is not a failure.
+          const none =
+            caught instanceof ApiError &&
+            caught.code === "NO_PENDING_LIQUIDATIONS";
+          if (!none) throw caught;
+        }
+      }
+      setNotice({
+        variant: "info",
+        text:
+          issued > 0
+            ? `Resoluciones generadas: ${formatNumber(issued)}.`
+            : "No hay liquidaciones nuevas para generar.",
+        documents: [],
+      });
+    } catch (caught) {
+      showFailure(caught);
+    } finally {
+      setIssuing(false);
+      void loadCounts();
+    }
   }
 
   return (
@@ -172,8 +191,8 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
           ? {
               label: "Generar resoluciones sin descargar ZIP",
               disabled: KINDS.every((kind) => (countOf(kind) ?? 0) === 0),
-              starting: startingKind !== null && queueRef.current.length > 0,
-              onClick: handleGenerateWithoutZip,
+              starting: issuing,
+              onClick: () => void handleIssueResolutions(),
             }
           : undefined
       }

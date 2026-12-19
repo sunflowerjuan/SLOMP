@@ -68,6 +68,25 @@ export function startLiquidationsJob(
   });
 }
 
+export interface IssuedResolutions {
+  kind: LiquidationKind;
+  resolutions: number;
+  settlements: number;
+}
+
+// Issues the pending resolutions of a kind without rendering or zipping them.
+// 404 NO_PENDING_LIQUIDATIONS when none is left to issue.
+export function issueLiquidationResolutions(
+  kind: LiquidationKind,
+  signal?: AbortSignal,
+): Promise<IssuedResolutions> {
+  return request(municipalityPath("/pdf-jobs/resolutions"), {
+    method: "POST",
+    body: { kind },
+    signal,
+  });
+}
+
 // Issues and renders, in one job and all or nothing, a payment order per
 // property of the given settlements (the "eligible" ones of the Excel
 // preview). 400 PAYMENT_ORDER_INELIGIBLE when one of them stopped qualifying.

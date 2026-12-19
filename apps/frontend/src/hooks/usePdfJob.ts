@@ -357,16 +357,12 @@ export function usePdfJob(
   }, [job, expired, documentType]);
 
   // Starts following a job this screen just created; it downloads itself when
-  // ready, unless `autoDownload` is false (the ZIP then waits for its button).
+  // ready.
   const follow = useCallback(
-    (
-      started: StartedPdfJob,
-      kind: LiquidationKind | null = null,
-      autoDownload = true,
-    ) => {
+    (started: StartedPdfJob, kind: LiquidationKind | null = null) => {
       const now = new Date().toISOString();
       rememberPdfJob(documentType, started.jobId, kind);
-      autoDownloadRef.current = autoDownload ? started.jobId : null;
+      autoDownloadRef.current = started.jobId;
       setOtherJob(null);
       setJob({
         jobId: started.jobId,
