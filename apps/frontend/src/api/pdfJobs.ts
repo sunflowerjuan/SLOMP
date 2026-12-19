@@ -18,6 +18,8 @@ export interface PendingLiquidationCounts {
   documentType: PdfDocumentType;
   prescriptionRisk: number;
   normal: number;
+  // Of them, the resolutions not issued yet.
+  toIssue: { prescriptionRisk: number; normal: number };
 }
 
 export interface StartedPdfJob {

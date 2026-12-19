@@ -82,3 +82,34 @@
 .ui-zip-panel__enter {
   animation: rise-in var(--duration-base) var(--ease-out) backwards;
 }
+
+/* Its notices are read whole: no inner scroll box. */
+.ui-zip-panel .ui-notice {
+  max-height: none;
+  overflow: visible;
+}
+
+/* The extra button's row and the progress/notice area keep their height with
+   or without content, so the panel is always the same size. */
+.ui-zip-panel__extra {
+  min-height: 40px;
+}
+
+.ui-zip-panel__status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 7rem;
+}
+
+/* "Ver detalle" inside a notice. */
+.ui-zip-panel__link {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

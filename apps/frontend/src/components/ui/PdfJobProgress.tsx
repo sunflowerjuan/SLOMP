@@ -71,15 +71,16 @@ export function PdfJobProgress({
               >
                 <span style={{ transform: `scaleX(${progress / 100})` }} />
               </div>
-              <p aria-live="off">{phaseText(job, progress)}</p>
-              {state.reconnecting ? (
-                <p aria-live="off">
-                  No se pudo actualizar el progreso. Reintentando…
-                </p>
-              ) : (
-                job.status === "RUNNING" &&
-                state.eta && <p aria-live="off">{state.eta}</p>
-              )}
+              <p aria-live="off">
+                {[
+                  phaseText(job, progress),
+                  state.reconnecting
+                    ? "No se pudo actualizar el progreso. Reintentando…"
+                    : job.status === "RUNNING" && state.eta,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
               <p>Puedes seguir trabajando mientras se genera.</p>
             </div>
           )}

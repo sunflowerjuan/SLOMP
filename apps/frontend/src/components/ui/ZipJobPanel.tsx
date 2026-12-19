@@ -1,8 +1,10 @@
+import { useState } from "react";
 import type { IncompleteDocument } from "../../domain/pdfJob";
 import type { PdfJobState } from "../../hooks/usePdfJob";
 import { formatNumber } from "../../utils/formatCount";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { Dialog } from "./Dialog";
 import { DownloadIcon } from "./DownloadIcon";
 import { IncompleteDocumentList } from "./IncompleteDocumentList";
 import { Notice } from "./Notice";
@@ -37,6 +39,8 @@ export interface ZipJobRow {
 // One more button under the rows, e.g. "Generar resoluciones sin descargar ZIP".
 export interface ZipJobExtraAction {
   label: string;
+  // Nothing to do: the button goes away, its place stays.
+  hidden?: boolean;
   disabled?: boolean;
   starting?: boolean;
   onClick: () => void;
@@ -68,6 +72,8 @@ interface ZipJobPanelProps {
   // No row can start, e.g. while a single document is being issued.
   locked?: boolean;
   extraAction?: ZipJobExtraAction;
+  // Keeps room for the progress or the notice, so the panel never changes size.
+  reserveStatus?: boolean;
   job: PdfJobState;
   // Heading while the job runs, e.g. "Generando mandamientos".
   runningTitle: string;
@@ -88,12 +94,14 @@ export function ZipJobPanel({
   countsRequest,
   locked = false,
   extraAction,
+  reserveStatus = false,
   job,
   runningTitle,
   readyLabel,
   notice,
   incompleteLabel,
 }: ZipJobPanelProps) {
+  const [detailOpen, setDetailOpen] = useState(false);
   // The municipality runs one bulk job at a time.
   const busy =
     job.active ||
@@ -185,32 +193,63 @@ export function ZipJobPanel({
         </div>
       )}
       {extraAction && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy || extraAction.disabled}
-          loading={extraAction.starting}
-          onClick={extraAction.onClick}
-        >
-          {extraAction.label}
-        </Button>
-      )}
-      <PdfJobProgress
-        state={job}
-        runningTitle={runningTitle}
-        readyLabel={readyLabel}
-        hideReady={(rows ?? []).some((row) => row.zip)}
-      />
-      {notice && (
-        <Reveal>
-          <Notice variant={notice.variant}>{notice.text}</Notice>
-          {notice.documents.length > 0 && (
-            <IncompleteDocumentList
-              documents={notice.documents}
-              label={incompleteLabel}
-            />
+        <div className="ui-zip-panel__extra">
+          {!extraAction.hidden && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy || extraAction.disabled}
+              loading={extraAction.starting}
+              onClick={extraAction.onClick}
+            >
+              {extraAction.label}
+            </Button>
           )}
-        </Reveal>
+        </div>
+      )}
+      <div className={reserveStatus ? "ui-zip-panel__status" : undefined}>
+        <PdfJobProgress
+          state={job}
+          runningTitle={runningTitle}
+          readyLabel={readyLabel}
+          hideReady={(rows ?? []).some((row) => row.zip)}
+        />
+        {notice && (
+          <Reveal>
+            <Notice variant={notice.variant}>
+              {notice.text}
+              {notice.documents.length > 0 && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="ui-zip-panel__link"
+                    onClick={() => setDetailOpen(true)}
+                  >
+                    Ver detalle
+                  </button>
+                </>
+              )}
+            </Notice>
+          </Reveal>
+        )}
+      </div>
+      {notice && notice.documents.length > 0 && (
+        <Dialog
+          open={detailOpen}
+          title={incompleteLabel}
+          onClose={() => setDetailOpen(false)}
+        >
+          <IncompleteDocumentList
+            documents={notice.documents}
+            label={incompleteLabel}
+          />
+          <div className="ui-dialog__actions">
+            <Button variant="secondary" onClick={() => setDetailOpen(false)}>
+              Cerrar
+            </Button>
+          </div>
+        </Dialog>
       )}
     </Card>
   );

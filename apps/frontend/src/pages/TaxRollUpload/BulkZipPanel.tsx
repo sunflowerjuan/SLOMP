@@ -42,8 +42,9 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
   const [counts, setCounts] = useState<PendingLiquidationCounts | null>(null);
   const [countsLoading, setCountsLoading] = useState(true);
   const [countsError, setCountsError] = useState("");
-  // When the last tax roll was loaded; null while unknown.
-  const [lastImportAt, setLastImportAt] = useState<number | null>(null);
+  // When the last tax roll was loaded: null if there is none, undefined while
+  // it is not known (not read yet, or the history failed).
+  const [lastImportAt, setLastImportAt] = useState<number | null | undefined>();
   const [startingKind, setStartingKind] = useState<LiquidationKind | null>(
     null,
   );
@@ -61,7 +62,13 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
         listTaxRollImports().catch(() => null),
       ]);
       setCounts(pending);
-      setLastImportAt(imports?.[0] ? Date.parse(imports[0].importedAt) : null);
+      setLastImportAt(
+        imports === null
+          ? undefined
+          : imports[0]
+            ? Date.parse(imports[0].importedAt)
+            : null,
+      );
     } catch (caught) {
       if (!signal?.aborted) setCountsError(getErrorMessage(caught));
     } finally {
@@ -170,8 +177,9 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
               ? availableUntil(ready.expiresAt)
               : "",
             upToDate:
-              lastImportAt !== null &&
-              Date.parse(ready.createdAt) >= lastImportAt,
+              lastImportAt !== undefined &&
+              (lastImportAt === null ||
+                Date.parse(ready.createdAt) >= lastImportAt),
             onDownload: () => void pdfJob.download(ready),
           };
           return {
@@ -186,16 +194,16 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
           };
         })
       }
-      extraAction={
-        counts
-          ? {
-              label: "Generar resoluciones sin descargar ZIP",
-              disabled: KINDS.every((kind) => (countOf(kind) ?? 0) === 0),
-              starting: issuing,
-              onClick: () => void handleIssueResolutions(),
-            }
-          : undefined
-      }
+      extraAction={{
+        label: "Generar resoluciones sin descargar ZIP",
+        // Only while there are resolutions left to create.
+        hidden:
+          !counts ||
+          counts.toIssue.normal + counts.toIssue.prescriptionRisk === 0,
+        starting: issuing,
+        onClick: () => void handleIssueResolutions(),
+      }}
+      reserveStatus
       countsRequest={{
         loading: countsLoading,
         loadingLabel: "Cargando liquidaciones pendientes",

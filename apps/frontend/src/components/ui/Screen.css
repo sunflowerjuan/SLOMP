@@ -70,19 +70,19 @@
   min-width: 0;
 }
 
-/* A long list of incomplete documents scrolls inside the panel, so the
-   fixed zone never takes over the screen. */
+/* The panel is as tall as its content and the upload area follows it, so no
+   notice or row is cut off. Only a long list of incomplete documents scrolls,
+   inside its own box. */
 .ui-screen__input-row > :not(:first-child) {
-  flex: 0 0 380px;
-  max-height: 45dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 0 0 30rem;
 }
 
-/* The upload area takes the height of the panel beside it. */
+/* The upload area takes the height of the panel beside it, up to a limit: a
+   tall panel (a notice with a list) must not push the button off the screen. */
 @media (--above-shell) {
   .ui-screen__input-row .ui-dropzone {
     flex: 1;
     min-height: 220px;
+    max-height: 20rem;
   }
 }
