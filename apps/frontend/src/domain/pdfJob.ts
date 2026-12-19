@@ -88,3 +88,15 @@ export function incompleteDocuments(
     ];
   });
 }
+
+const TIME_FORMATTER = new Intl.DateTimeFormat("es-CO", {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+// "disponible hasta las 4:35 p. m." ("la 1:35", in Spanish).
+export function availableUntil(expiresAt: string): string {
+  const date = new Date(expiresAt);
+  const article = date.getHours() % 12 === 1 ? "la" : "las";
+  return `disponible hasta ${article} ${TIME_FORMATTER.format(date)}`;
+}

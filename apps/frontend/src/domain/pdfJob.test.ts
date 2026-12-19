@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PdfJob } from "../api/pdfJobs";
 import {
+  availableUntil,
   estimateRemainingSeconds,
   incompleteDocuments,
   isPdfJobActive,
@@ -147,5 +148,17 @@ describe("incompleteDocuments", () => {
         ],
       }),
     ).toEqual([{ cadastralCode: "", periods: [], missing: [] }]);
+  });
+});
+
+describe("availableUntil", () => {
+  it('says "la" for one o\'clock and "las" for the rest', () => {
+    // Local time on purpose: the label is what the Administrator's clock shows.
+    expect(availableUntil(new Date(2026, 9, 16, 13, 35).toISOString())).toMatch(
+      /^disponible hasta la 1:35/,
+    );
+    expect(availableUntil(new Date(2026, 9, 16, 19, 59).toISOString())).toMatch(
+      /^disponible hasta las 7:59/,
+    );
   });
 });

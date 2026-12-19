@@ -1,23 +1,12 @@
 import { ApiError, getErrorMessage } from "../../api/ApiError";
 import type { PdfJob } from "../../api/pdfJobs";
 import type { PdfJobState } from "../../hooks/usePdfJob";
+import { availableUntil } from "../../domain/pdfJob";
 import { formatNumber } from "../../utils/formatCount";
 import { Button } from "./Button";
 import { Notice } from "./Notice";
 import { Reveal } from "./Reveal";
 import "./PdfJobProgress.css";
-
-const TIME_FORMATTER = new Intl.DateTimeFormat("es-CO", {
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-// "disponible hasta las 4:35 p. m." ("la 1:35", in Spanish).
-function availableUntil(expiresAt: string): string {
-  const date = new Date(expiresAt);
-  const article = date.getHours() % 12 === 1 ? "la" : "las";
-  return `disponible hasta ${article} ${TIME_FORMATTER.format(date)}`;
-}
 
 function phaseText(job: PdfJob, progress: number): string {
   if (job.status === "PREPARING") return "Preparando…";
@@ -47,6 +36,8 @@ interface PdfJobProgressProps {
   runningTitle: string;
   // What the ready ZIP holds, e.g. "Liquidaciones actuales".
   readyLabel?: string | null;
+  // The panel offers the ready ZIP in its own rows, so no "ZIP listo" block.
+  hideReady?: boolean;
 }
 
 // A bulk job as the panels show it (SL-121): progress while it runs, the
@@ -56,9 +47,10 @@ export function PdfJobProgress({
   state,
   runningTitle,
   readyLabel,
+  hideReady = false,
 }: PdfJobProgressProps) {
   const { job, active, ready, expired, failed, progress } = state;
-  const showJob = active || ready;
+  const showJob = active || (ready && !hideReady);
   const showsZip = job?.status === "DONE" || job?.status === "EXPIRED";
 
   return (

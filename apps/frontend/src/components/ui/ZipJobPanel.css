@@ -29,6 +29,23 @@
   gap: var(--space-4);
 }
 
+/* "Generar ZIP" and, once the ZIP is ready, its download icon. */
+.ui-zip-panel__row > .ui-zip-panel__actions {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.ui-zip-panel__download {
+  width: 40px;
+  padding: 0;
+}
+
+.ui-zip-panel__download svg {
+  width: 16px;
+  height: 16px;
+}
+
 .ui-zip-panel__row strong {
   color: var(--semantic-text);
 }

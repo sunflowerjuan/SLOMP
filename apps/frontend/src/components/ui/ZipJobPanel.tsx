@@ -3,6 +3,7 @@ import type { PdfJobState } from "../../hooks/usePdfJob";
 import { formatNumber } from "../../utils/formatCount";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { DownloadIcon } from "./DownloadIcon";
 import { IncompleteDocumentList } from "./IncompleteDocumentList";
 import { Notice } from "./Notice";
 import { PdfJobProgress } from "./PdfJobProgress";
@@ -23,6 +24,22 @@ export interface ZipJobRow {
   // Its job is being started: every row waits.
   starting?: boolean;
   onGenerate: () => void;
+  // Its ZIP is ready: downloaded from the row without generating it again.
+  // `upToDate` (nothing changed since it was made) locks "Generar ZIP".
+  zip?: {
+    // "disponible hasta las 4:35 p. m."
+    availableText: string;
+    upToDate: boolean;
+    onDownload: () => void;
+  };
+}
+
+// One more button under the rows, e.g. "Generar resoluciones sin descargar ZIP".
+export interface ZipJobExtraAction {
+  label: string;
+  disabled?: boolean;
+  starting?: boolean;
+  onClick: () => void;
 }
 
 // For counts the panel's owner fetches: placeholder rows on the first load,
@@ -50,6 +67,7 @@ interface ZipJobPanelProps {
   countsRequest?: ZipJobCountsRequest;
   // No row can start, e.g. while a single document is being issued.
   locked?: boolean;
+  extraAction?: ZipJobExtraAction;
   job: PdfJobState;
   // Heading while the job runs, e.g. "Generando mandamientos".
   runningTitle: string;
@@ -69,6 +87,7 @@ export function ZipJobPanel({
   rows,
   countsRequest,
   locked = false,
+  extraAction,
   job,
   runningTitle,
   readyLabel,
@@ -126,29 +145,61 @@ export function ZipJobPanel({
               <div>
                 <strong>{row.label}</strong>
                 {row.count > 0 && (
-                  <span>{`${formatNumber(row.count)} PDF`}</span>
+                  <span>
+                    {[`${formatNumber(row.count)} PDF`, row.zip?.availableText]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 )}
                 {row.count === 0 && row.emptyText && (
                   <span>{row.emptyText}</span>
                 )}
               </div>
-              <Button
-                type="button"
-                disabled={row.count === 0 || busy}
-                loading={row.starting}
-                aria-label={row.actionLabel}
-                onClick={row.onGenerate}
-              >
-                Generar ZIP
-              </Button>
+              <div className="ui-zip-panel__actions">
+                <Button
+                  type="button"
+                  disabled={row.count === 0 || busy || row.zip?.upToDate}
+                  loading={row.starting}
+                  aria-label={row.actionLabel}
+                  onClick={row.onGenerate}
+                >
+                  Generar ZIP
+                </Button>
+                {row.zip && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="ui-zip-panel__download"
+                    disabled={job.downloading}
+                    loading={job.downloading}
+                    aria-label={`Descargar ZIP: ${row.label}`}
+                    title="Descargar ZIP"
+                    onClick={row.zip.onDownload}
+                  >
+                    <DownloadIcon />
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </div>
+      )}
+      {extraAction && (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy || extraAction.disabled}
+          loading={extraAction.starting}
+          onClick={extraAction.onClick}
+        >
+          {extraAction.label}
+        </Button>
       )}
       <PdfJobProgress
         state={job}
         runningTitle={runningTitle}
         readyLabel={readyLabel}
+        hideReady={(rows ?? []).some((row) => row.zip)}
       />
       {notice && (
         <Reveal>
