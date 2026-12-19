@@ -1,34 +1,15 @@
-import { ApiError, getErrorMessage } from "../../api/ApiError";
-import type { PdfJob } from "../../api/pdfJobs";
 import type { PdfJobState } from "../../hooks/usePdfJob";
-import { availableUntil } from "../../domain/pdfJob";
+import { availableUntil, pdfJobPhaseText } from "../../domain/pdfJob";
 import { formatNumber } from "../../utils/formatCount";
 import { Button } from "./Button";
 import { Notice } from "./Notice";
+import {
+  EXPIRED_MESSAGE,
+  IN_PROGRESS_MESSAGE,
+  failureMessage,
+} from "./pdfJobMessages";
 import { Reveal } from "./Reveal";
 import "./PdfJobProgress.css";
-
-function phaseText(job: PdfJob, progress: number): string {
-  if (job.status === "PREPARING") return "Preparando…";
-  if (job.status === "ASSEMBLING") return "Armando el ZIP…";
-  return `${formatNumber(job.completedDocuments)} de ${formatNumber(job.totalDocuments)} PDF · ${progress}%`;
-}
-
-// A FAILED job carries its cause in errorCode; same catalog as HTTP errors.
-function failureMessage(job: PdfJob): string {
-  return getErrorMessage(
-    new ApiError(500, "Bulk job failed", job.errorCode, job.errorDetails ?? {}),
-    { document: job.documentType },
-  );
-}
-
-const EXPIRED_MESSAGE = getErrorMessage(
-  new ApiError(410, "Bulk job expired", "BULK_JOB_EXPIRED"),
-);
-
-const IN_PROGRESS_MESSAGE = getErrorMessage(
-  new ApiError(409, "Bulk job in progress", "BULK_GENERATION_IN_PROGRESS"),
-);
 
 interface PdfJobProgressProps {
   state: PdfJobState;
@@ -36,8 +17,6 @@ interface PdfJobProgressProps {
   runningTitle: string;
   // What the ready ZIP holds, e.g. "Liquidaciones actuales".
   readyLabel?: string | null;
-  // The panel offers the ready ZIP in its own rows, so no "ZIP listo" block.
-  hideReady?: boolean;
 }
 
 // A bulk job as the panels show it (SL-121): progress while it runs, the
@@ -47,10 +26,9 @@ export function PdfJobProgress({
   state,
   runningTitle,
   readyLabel,
-  hideReady = false,
 }: PdfJobProgressProps) {
   const { job, active, ready, expired, failed, progress } = state;
-  const showJob = active || (ready && !hideReady);
+  const showJob = active || ready;
   const showsZip = job?.status === "DONE" || job?.status === "EXPIRED";
 
   return (
@@ -67,13 +45,13 @@ export function PdfJobProgress({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progress}
-                aria-valuetext={phaseText(job, progress)}
+                aria-valuetext={pdfJobPhaseText(job, progress)}
               >
                 <span style={{ transform: `scaleX(${progress / 100})` }} />
               </div>
               <p aria-live="off">
                 {[
-                  phaseText(job, progress),
+                  pdfJobPhaseText(job, progress),
                   state.reconnecting
                     ? "No se pudo actualizar el progreso. Reintentando…"
                     : job.status === "RUNNING" && state.eta,

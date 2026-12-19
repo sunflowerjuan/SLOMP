@@ -6,6 +6,7 @@ import {
   incompleteDocuments,
   isPdfJobActive,
   msUntilExpiry,
+  pdfJobPhaseText,
   pdfJobProgress,
 } from "./pdfJob";
 
@@ -160,5 +161,26 @@ describe("availableUntil", () => {
     expect(availableUntil(new Date(2026, 9, 16, 19, 59).toISOString())).toMatch(
       /^disponible hasta las 7:59/,
     );
+  });
+});
+
+describe("pdfJobPhaseText", () => {
+  it("names the phase, or counts the PDFs while rendering", () => {
+    expect(pdfJobPhaseText(job({ status: "PREPARING" }), 0)).toBe(
+      "Preparando…",
+    );
+    expect(pdfJobPhaseText(job({ status: "ASSEMBLING" }), 100)).toBe(
+      "Armando el ZIP…",
+    );
+    expect(
+      pdfJobPhaseText(
+        job({
+          status: "RUNNING",
+          totalDocuments: 510,
+          completedDocuments: 230,
+        }),
+        45,
+      ),
+    ).toBe("230 de 510 PDF · 45%");
   });
 });
