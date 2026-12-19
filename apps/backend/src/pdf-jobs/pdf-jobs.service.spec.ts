@@ -382,6 +382,77 @@ describe('PdfJobsService', () => {
     });
   });
 
+  describe('issueResolutions', () => {
+    it('answers 409 while the municipality has an active job', async () => {
+      prisma.pdfJob.findFirst.mockResolvedValueOnce(job());
+      prisma.rows = [pendingSettlement(1, 1)];
+
+      await expect(
+        service.issueResolutions(MUNICIPALITY_ID, ResolutionKind.NORMAL),
+      ).rejects.toMatchObject({
+        response: { code: ErrorCode.BULK_GENERATION_IN_PROGRESS },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when there is nothing of that kind to issue', async () => {
+      await expect(
+        service.issueResolutions(MUNICIPALITY_ID, ResolutionKind.NORMAL),
+      ).rejects.toMatchObject({
+        response: { code: ErrorCode.NO_PENDING_LIQUIDATIONS },
+      });
+    });
+
+    it('issues nothing when a liquidation lacks data it will need to render', async () => {
+      prisma.rows = [pendingSettlement(1, 1), pendingSettlement(2, 2, '')];
+
+      await expect(
+        service.issueResolutions(MUNICIPALITY_ID, ResolutionKind.NORMAL),
+      ).rejects.toMatchObject({
+        response: { code: ErrorCode.LIQUIDATION_DATA_INCOMPLETE },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.counter).toBe(41);
+    });
+
+    it('issues the resolutions under the counter lock without a job or a ZIP', async () => {
+      prisma.rows = [
+        pendingSettlement(1, 1),
+        pendingSettlement(2, 2),
+        pendingSettlement(3, 2),
+      ];
+
+      const issued = await service.issueResolutions(
+        MUNICIPALITY_ID,
+        ResolutionKind.NORMAL,
+      );
+
+      expect(issued).toEqual({
+        kind: ResolutionKind.NORMAL,
+        resolutions: 2,
+        settlements: 3,
+      });
+      expect(prisma.counter).toBe(43);
+      expect(prisma.resolution.createManyAndReturn).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            number: `${YEAR}-0042`,
+            sequence: 42,
+            pdfJobId: null,
+          }),
+          expect.objectContaining({
+            number: `${YEAR}-0043`,
+            sequence: 43,
+            pdfJobId: null,
+          }),
+        ],
+        select: { id: true, number: true },
+      });
+      expect(prisma.pdfJob.create).not.toHaveBeenCalled();
+      expect(prisma.pdfJobBatch.createMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('createPaymentOrders', () => {
     it('answers 409 while the municipality has an active job', async () => {
       prisma.pdfJob.findFirst.mockResolvedValueOnce(job());

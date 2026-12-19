@@ -329,33 +329,7 @@ export class PdfJobsService {
         ),
       );
     }
-    // All or nothing: every document is checked before anything is reserved,
-    // a chunk at a time.
-    const incomplete: Record<string, unknown>[] = [];
-    for (const chunk of splitIntoBatches(documents, this.chunkSize)) {
-      for (const document of await this.load(municipalityId, chunk)) {
-        const missing = missingLiquidationData(
-          document.property,
-          document.settlements,
-        );
-        if (missing.length > 0) {
-          incomplete.push({
-            cadastralCode: document.property.cadastralCode,
-            periods: document.settlements.map((s) => s.period),
-            missing,
-          });
-        }
-      }
-    }
-    if (incomplete.length > 0) {
-      throw new BadRequestException(
-        errorBody(
-          ErrorCode.LIQUIDATION_DATA_INCOMPLETE,
-          `${incomplete.length} liquidations are missing required data. Complete them and try again.`,
-          { documents: incomplete },
-        ),
-      );
-    }
+    await this.assertComplete(municipalityId, documents);
 
     const job = await this.reserve(
       municipalityId,
@@ -395,6 +369,143 @@ export class PdfJobsService {
       status: PdfJobStatus.RUNNING,
       totalDocuments: job.totalDocuments,
     };
+  }
+
+  // Issues the resolutions of the pending liquidations of a kind without
+  // rendering anything: no job, no ZIP, no Storage. A resolution is
+  // generated (and the liquidation notified) the moment it exists; its PDF
+  // can be rendered later with the same number, from a bulk job or the
+  // public consultation. Same data check as a job, so every resolution
+  // issued here can be rendered afterwards.
+  async issueResolutions(municipalityId: number, kind: ResolutionKind) {
+    // The municipality runs one thing at a time: a job being created or
+    // reverted hands numbers out and back under the same counter.
+    if (await this.activeJob(municipalityId)) throw inProgress();
+    const year = currentYearInColombia();
+    const documents = (await this.plan(municipalityId, kind, year)).filter(
+      (document) => document.settlementIds,
+    );
+    if (documents.length === 0) {
+      throw new NotFoundException(
+        errorBody(
+          ErrorCode.NO_PENDING_LIQUIDATIONS,
+          'No liquidations of this type to generate.',
+        ),
+      );
+    }
+    await this.assertComplete(municipalityId, documents);
+    await this.prisma.$transaction(
+      async (tx) => {
+        const counter = await lockCounter(tx, municipalityId, year);
+        await this.issueAndLink(
+          tx,
+          municipalityId,
+          kind,
+          year,
+          counter + 1,
+          documents,
+          null,
+        );
+      },
+      { timeout: 120_000, maxWait: 10_000 },
+    );
+    return {
+      kind,
+      resolutions: documents.length,
+      settlements: documents.reduce(
+        (total, document) => total + document.settlementIds!.length,
+        0,
+      ),
+    };
+  }
+
+  // All or nothing: every document is checked before anything is reserved,
+  // a chunk at a time.
+  private async assertComplete(
+    municipalityId: number,
+    documents: PlannedDocument[],
+  ): Promise<void> {
+    const incomplete: Record<string, unknown>[] = [];
+    for (const chunk of splitIntoBatches(documents, this.chunkSize)) {
+      for (const document of await this.load(municipalityId, chunk)) {
+        const missing = missingLiquidationData(
+          document.property,
+          document.settlements,
+        );
+        if (missing.length > 0) {
+          incomplete.push({
+            cadastralCode: document.property.cadastralCode,
+            periods: document.settlements.map((s) => s.period),
+            missing,
+          });
+        }
+      }
+    }
+    if (incomplete.length > 0) {
+      throw new BadRequestException(
+        errorBody(
+          ErrorCode.LIQUIDATION_DATA_INCOMPLETE,
+          `${incomplete.length} liquidations are missing required data. Complete them and try again.`,
+          { documents: incomplete },
+        ),
+      );
+    }
+  }
+
+  // Takes the next consecutives, creates a resolution per planned document
+  // (linked to the job that issued it, if any) and links its settlements.
+  // Runs inside the caller's transaction, under the counter lock.
+  private async issueAndLink(
+    tx: Prisma.TransactionClient,
+    municipalityId: number,
+    kind: ResolutionKind,
+    year: number,
+    firstSequence: number,
+    pending: PlannedDocument[],
+    pdfJobId: string | null,
+  ): Promise<void> {
+    const lastSequence = firstSequence + pending.length - 1;
+    await tx.resolutionCounter.update({
+      where: { municipalityId_year: { municipalityId, year } },
+      data: { lastSequence },
+    });
+    pending.forEach((document, i) => {
+      document.resolutionNumber = formatResolutionNumber(
+        year,
+        firstSequence + i,
+      );
+    });
+    const resolutions = await tx.resolution.createManyAndReturn({
+      data: pending.map((document, i) => ({
+        number: document.resolutionNumber!,
+        year,
+        sequence: firstSequence + i,
+        kind,
+        propertyId: document.propertyId!,
+        municipalityId,
+        pdfJobId,
+      })),
+      select: { id: true, number: true },
+    });
+    const idByNumber = new Map(resolutions.map((r) => [r.number, r.id]));
+    const settlementIds = pending.flatMap((d) => d.settlementIds!);
+    const resolutionIds = pending.flatMap((d) =>
+      d.settlementIds!.map(() => idByNumber.get(d.resolutionNumber!)!),
+    );
+    // One statement for the whole job; the resolutionId/replacedAt guard
+    // catches a settlement another request claimed or replaced meanwhile.
+    const linked = await tx.$executeRaw`
+      UPDATE "settlements" AS s SET "resolutionId" = m.rid
+      FROM unnest(${settlementIds}::int[], ${resolutionIds}::int[]) AS m(sid, rid)
+      WHERE s."id" = m.sid AND s."resolutionId" IS NULL AND s."replacedAt" IS NULL`;
+    if (linked !== settlementIds.length) {
+      throw new ConflictException(
+        errorBody(
+          ErrorCode.LIQUIDATION_CONCURRENT_GENERATION,
+          'Some liquidations changed while the job was being created. Try again.',
+        ),
+      );
+    }
   }
 
   // One transaction under the counter lock: insert the job (the partial
@@ -439,47 +550,15 @@ export class PdfJobsService {
         }
         if (pending.length === 0) return job;
 
-        await tx.resolutionCounter.update({
-          where: { municipalityId_year: { municipalityId, year } },
-          data: { lastSequence: lastSequence! },
-        });
-        pending.forEach((document, i) => {
-          document.resolutionNumber = formatResolutionNumber(
-            year,
-            firstSequence! + i,
-          );
-        });
-        const resolutions = await tx.resolution.createManyAndReturn({
-          data: pending.map((document, i) => ({
-            number: document.resolutionNumber!,
-            year,
-            sequence: firstSequence! + i,
-            kind,
-            propertyId: document.propertyId!,
-            municipalityId,
-            pdfJobId: job.id,
-          })),
-          select: { id: true, number: true },
-        });
-        const idByNumber = new Map(resolutions.map((r) => [r.number, r.id]));
-        const settlementIds = pending.flatMap((d) => d.settlementIds!);
-        const resolutionIds = pending.flatMap((d) =>
-          d.settlementIds!.map(() => idByNumber.get(d.resolutionNumber!)!),
+        await this.issueAndLink(
+          tx,
+          municipalityId,
+          kind,
+          year,
+          firstSequence!,
+          pending,
+          job.id,
         );
-        // One statement for the whole job; the resolutionId/replacedAt guard
-        // catches a settlement another request claimed or replaced meanwhile.
-        const linked = await tx.$executeRaw`
-          UPDATE "settlements" AS s SET "resolutionId" = m.rid
-          FROM unnest(${settlementIds}::int[], ${resolutionIds}::int[]) AS m(sid, rid)
-          WHERE s."id" = m.sid AND s."resolutionId" IS NULL AND s."replacedAt" IS NULL`;
-        if (linked !== settlementIds.length) {
-          throw new ConflictException(
-            errorBody(
-              ErrorCode.LIQUIDATION_CONCURRENT_GENERATION,
-              'Some liquidations changed while the job was being created. Try again.',
-            ),
-          );
-        }
         return job;
       },
       { timeout: 120_000, maxWait: 10_000 },
