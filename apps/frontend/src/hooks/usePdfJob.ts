@@ -32,6 +32,9 @@ const OTHER_JOB_POLL_MS = 5000;
 // setTimeout's ceiling (about 24.8 days).
 const MAX_TIMER_MS = 2_147_483_647;
 
+// Liquidations come in two kinds, each with its own ZIP.
+const LIQUIDATION_KINDS: LiquidationKind[] = ["NORMAL", "PRESCRIPTION_RISK"];
+
 const ZIP_FALLBACK_NAME: Record<PdfDocumentType, string> = {
   LIQUIDACION: "liquidaciones.zip",
   MANDAMIENTO: "mandamientos-de-pago.zip",
@@ -68,6 +71,12 @@ export function usePdfJob(
   const [reconnecting, setReconnecting] = useState(false);
   const [eta, setEta] = useState("");
   const [message, setMessage] = useState<PdfJobMessage | null>(null);
+  // The finished job of each kind whose ZIP can still be downloaded; `now` only
+  // moves when one of them expires, so it leaves the list on time.
+  const [doneByKind, setDoneByKind] = useState<
+    Partial<Record<LiquidationKind, PdfJob>>
+  >({});
+  const [now, setNow] = useState(() => Date.now());
   const etaRef = useRef<{ jobId: string; seconds: number } | null>(null);
   // The job started from this screen downloads itself when ready; one found
   // on arrival (reload, another tab) waits for the button.
@@ -84,13 +93,27 @@ export function usePdfJob(
   const ready = job !== null && job.status === "DONE" && !expired;
   const failed = job?.status === "FAILED";
   const progress = job ? pdfJobProgress(job) : 0;
+  const zips = Object.fromEntries(
+    Object.entries(doneByKind).filter(
+      ([, done]) =>
+        done.status === "DONE" &&
+        done.jobId !== expiredJobId &&
+        (msUntilExpiry(done, now) ?? 1) > 0,
+    ),
+  ) as Partial<Record<LiquidationKind, PdfJob>>;
+
+  const keepDone = useCallback((done: PdfJob) => {
+    if (done.status !== "DONE" || !done.kind) return;
+    const kind = done.kind;
+    setDoneByKind((current) => ({ ...current, [kind]: done }));
+  }, []);
 
   // Shows a running job: this screen's type is followed, another type only
   // blocks the button.
   const showRunning = useCallback(
     (running: PdfJob) => {
       if (running.documentType === documentType) {
-        rememberPdfJob(documentType, running.jobId);
+        rememberPdfJob(documentType, running.jobId, running.kind);
         setJob(running);
       } else {
         setOtherJob(running);
@@ -116,6 +139,7 @@ export function usePdfJob(
       } catch (caught) {
         if (caught instanceof ApiError && caught.code === "BULK_JOB_EXPIRED") {
           setExpiredJobId(target.jobId);
+          setNow(Date.now());
         } else {
           setMessage({
             variant: "error",
@@ -131,12 +155,13 @@ export function usePdfJob(
 
   const handleSettled = useCallback(
     (settled: PdfJob) => {
+      keepDone(settled);
       onSettledRef.current?.(settled);
       if (autoDownloadRef.current !== settled.jobId) return;
       autoDownloadRef.current = null;
       if (settled.status === "DONE") void download(settled);
     },
-    [download],
+    [download, keepDone],
   );
 
   // On arrival: the running job if there is one (started here, in another tab
@@ -150,27 +175,36 @@ export function usePdfJob(
       const { job: running } = await getActivePdfJob(signal);
       if (running) {
         if (running.documentType === documentType) {
-          rememberPdfJob(documentType, running.jobId);
+          rememberPdfJob(documentType, running.jobId, running.kind);
           setJob((current) => current ?? running);
-          return;
+        } else {
+          setOtherJob(running);
         }
-        setOtherJob(running);
       }
-      const lastId = readLastPdfJobId(documentType);
-      if (!lastId) return;
-      try {
-        const last = await getPdfJob(lastId, signal);
-        setJob((current) => current ?? last);
-      } catch (caught) {
-        // Gone or unreadable: nothing to bring back.
-        if (
-          caught instanceof ApiError &&
-          (caught.status === 404 || caught.status === 400)
-        ) {
-          forgetPdfJob(documentType, lastId);
-          return;
+      // The last job of the type (shown if nothing runs) and, for
+      // liquidations, the last one of each kind (their ZIPs).
+      const slots: (LiquidationKind | null)[] =
+        documentType === "LIQUIDACION" ? [null, ...LIQUIDATION_KINDS] : [null];
+      for (const kind of slots) {
+        const lastId = readLastPdfJobId(documentType, kind);
+        if (!lastId) continue;
+        try {
+          const last = await getPdfJob(lastId, signal);
+          keepDone(last);
+          if (kind === null) {
+            setJob((current) => current ?? last);
+          }
+        } catch (caught) {
+          // Gone or unreadable: nothing to bring back.
+          if (
+            caught instanceof ApiError &&
+            (caught.status === 404 || caught.status === 400)
+          ) {
+            forgetPdfJob(documentType, lastId, kind);
+            continue;
+          }
+          throw caught;
         }
-        throw caught;
       }
     }
 
@@ -183,7 +217,7 @@ export function usePdfJob(
       }
     });
     return () => controller.abort();
-  }, [documentType]);
+  }, [documentType, keepDone]);
 
   // Follows the job while it runs. Leaving the screen stops only this
   // polling: the job goes on, and coming back picks it up again.
@@ -301,20 +335,38 @@ export function usePdfJob(
     return () => clearTimeout(timer);
   }, [job]);
 
+  // Moves `now` when the earliest ZIP expires, so it stops being offered.
+  useEffect(() => {
+    const lefts = Object.values(doneByKind).flatMap((done) => {
+      const left = msUntilExpiry(done, Date.now());
+      return left === null ? [] : [left];
+    });
+    if (lefts.length === 0) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.min(Math.max(Math.min(...lefts), 0) + 50, MAX_TIMER_MS),
+    );
+    return () => clearTimeout(timer);
+  }, [doneByKind, now]);
+
   // A failed or expired job has nothing left to offer after this visit.
   useEffect(() => {
     if (job && (job.status === "FAILED" || expired)) {
-      forgetPdfJob(documentType, job.jobId);
+      forgetPdfJob(documentType, job.jobId, job.kind);
     }
   }, [job, expired, documentType]);
 
   // Starts following a job this screen just created; it downloads itself when
-  // ready.
+  // ready, unless `autoDownload` is false (the ZIP then waits for its button).
   const follow = useCallback(
-    (started: StartedPdfJob, kind: LiquidationKind | null = null) => {
+    (
+      started: StartedPdfJob,
+      kind: LiquidationKind | null = null,
+      autoDownload = true,
+    ) => {
       const now = new Date().toISOString();
-      rememberPdfJob(documentType, started.jobId);
-      autoDownloadRef.current = started.jobId;
+      rememberPdfJob(documentType, started.jobId, kind);
+      autoDownloadRef.current = autoDownload ? started.jobId : null;
       setOtherJob(null);
       setJob({
         jobId: started.jobId,
@@ -360,6 +412,7 @@ export function usePdfJob(
 
   return {
     job,
+    zips,
     otherJob,
     active,
     ready,
