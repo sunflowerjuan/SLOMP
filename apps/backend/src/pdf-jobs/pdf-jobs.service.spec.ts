@@ -382,6 +382,24 @@ describe('PdfJobsService', () => {
     });
   });
 
+  describe('pending', () => {
+    it('counts what can be downloaded and, apart, what is still to be issued', async () => {
+      prisma.rows = [pendingSettlement(1, 1), pendingSettlement(2, 2)];
+      prisma.resolution.groupBy.mockResolvedValueOnce([
+        { kind: ResolutionKind.NORMAL, _count: 5 },
+      ] as never);
+
+      await expect(
+        service.pending(MUNICIPALITY_ID, PdfDocumentType.LIQUIDACION),
+      ).resolves.toEqual({
+        documentType: PdfDocumentType.LIQUIDACION,
+        prescriptionRisk: 0,
+        normal: 7,
+        toIssue: { prescriptionRisk: 0, normal: 2 },
+      });
+    });
+  });
+
   describe('issueResolutions', () => {
     it('answers 409 while the municipality has an active job', async () => {
       prisma.pdfJob.findFirst.mockResolvedValueOnce(job());

@@ -174,13 +174,20 @@ export class PdfJobsService {
       _count: true,
     });
     const triggers = selectGenerationTriggers(pending, currentYearInColombia());
+    // Resolutions still to be issued, apart from the ones to render again.
+    const toIssue = (kind: ResolutionKind) =>
+      triggers.filter((t) => t.kind === kind).length;
     const count = (kind: ResolutionKind) =>
-      triggers.filter((t) => t.kind === kind).length +
+      toIssue(kind) +
       (issued.find((group) => group.kind === kind)?._count ?? 0);
     return {
       documentType,
       prescriptionRisk: count(ResolutionKind.PRESCRIPTION_RISK),
       normal: count(ResolutionKind.NORMAL),
+      toIssue: {
+        prescriptionRisk: toIssue(ResolutionKind.PRESCRIPTION_RISK),
+        normal: toIssue(ResolutionKind.NORMAL),
+      },
     };
   }
 
