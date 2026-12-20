@@ -5,7 +5,7 @@ import type { TemplateDocumentType } from "../../api/templates";
 import { Icon } from "../../components/ui/Icon";
 import { Screen } from "../../components/ui/Screen";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { Toast } from "../../components/ui/Toast";
+import { Banner } from "../../components/ui/Banner";
 import { adminHref, templatesView } from "../../routes";
 import type { TemplatesSegment } from "../../routes";
 import { DocumentTemplates } from "./DocumentTemplates";
@@ -105,11 +105,14 @@ export function TemplatesPage({
         </div>
       }
       overlay={
-        <Toast
-          message={toast}
-          durationMs={TOAST_MS}
-          onExpire={() => setToast(null)}
-        />
+        toast && (
+          <Banner
+            variant="success"
+            message={toast}
+            durationMs={TOAST_MS}
+            onClose={() => setToast(null)}
+          />
+        )
       }
     >
       {/* The chosen file stays when the document changes, to be uploaded

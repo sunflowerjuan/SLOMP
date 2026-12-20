@@ -54,6 +54,10 @@ export function TaxRollUploadPage() {
   const [isConfirmingReplace, setIsConfirmingReplace] = useState(false);
   const [isReplaceDialogOpen, setIsReplaceDialogOpen] = useState(false);
   const [result, setResult] = useState<TaxRollImportResult | null>(null);
+  // Loads finished, replacements included: the side panel reads its counts
+  // again after each one. The importId can't tell, since confirming a
+  // replacement updates the same history entry.
+  const [loadsDone, setLoadsDone] = useState(0);
   const [failure, setFailure] = useState<{
     message: string;
     retryable: boolean;
@@ -128,14 +132,19 @@ export function TaxRollUploadPage() {
     try {
       const response = await importTaxRoll(file, false);
       setResult(response);
-      setSpentFile(file);
+      setLoadsDone((count) => count + 1);
       // refreshHistory() handles its own errors (historyError state) and
       // never rejects -- intentionally fire-and-forget.
       void refreshHistory();
       // The backend leaves properties/periods that already had a current
-      // settlement untouched and reports them in `conflicts`.
+      // settlement untouched and reports them in `conflicts`: the file stays
+      // selected, as confirming the replacement sends it again.
       if (response.persisted.conflicts.length > 0) {
+        setSpentFile(file);
         setIsReplaceDialogOpen(true);
+      } else {
+        // Done: the upload area is free for the next one.
+        setFile(null);
       }
     } catch (caught) {
       handleFailure(caught);
@@ -156,8 +165,10 @@ export function TaxRollUploadPage() {
       // the backend updates that same history entry instead of leaving it
       // as "With conflicts" and creating a separate new one.
       setResult(await importTaxRoll(file, true, result?.importId));
+      setLoadsDone((count) => count + 1);
       void refreshHistory();
       setIsReplaceDialogOpen(false);
+      setFile(null);
     } catch (caught) {
       setIsReplaceDialogOpen(false);
       handleFailure(caught);
@@ -178,7 +189,7 @@ export function TaxRollUploadPage() {
   const lockedCount = result?.persisted.locked.length ?? 0;
 
   // Beside the upload when there is room; after the result otherwise.
-  const zipPanel = <BulkZipPanel refreshKey={result?.importId} />;
+  const zipPanel = <BulkZipPanel refreshKey={loadsDone} />;
 
   return (
     <Screen

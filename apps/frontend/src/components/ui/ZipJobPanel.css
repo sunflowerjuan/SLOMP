@@ -29,6 +29,55 @@
   gap: var(--space-4);
 }
 
+/* "Generar ZIP" and, once the ZIP is ready, its download icon. */
+/* One width with or without the download icon: "Generar ZIP" gives up room
+   to it, so both rows line up. On a phone the group takes what it needs. */
+.ui-zip-panel__row > .ui-zip-panel__actions {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  width: 12rem;
+}
+
+.ui-zip-panel__actions > .ui-button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (--shell) {
+  .ui-zip-panel__row > .ui-zip-panel__actions {
+    width: auto;
+  }
+}
+
+/* It slides in from the right and pushes "Generar ZIP" narrower. */
+.ui-zip-panel__download {
+  width: 40px;
+  margin-left: var(--space-8);
+  padding: 0;
+  animation: zip-download-in var(--duration-base) var(--ease-out) backwards;
+}
+
+@keyframes zip-download-in {
+  from {
+    width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-zip-panel__download {
+    animation: none;
+  }
+}
+
+.ui-zip-panel__download svg {
+  width: 16px;
+  height: 16px;
+}
+
 .ui-zip-panel__row strong {
   color: var(--semantic-text);
 }
@@ -64,4 +113,39 @@
 
 .ui-zip-panel__enter {
   animation: rise-in var(--duration-base) var(--ease-out) backwards;
+}
+
+/* The header holds the button when there is one and keeps its height when
+   there is not. */
+.ui-zip-panel .ui-card__heading {
+  min-height: 40px;
+}
+
+.ui-zip-panel__row {
+  position: relative;
+}
+
+/* A running job: a bar on the bottom edge of its row, over the divider. */
+.ui-zip-panel__progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  background: var(--semantic-border);
+}
+
+.ui-zip-panel__progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--semantic-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.ui-zip-panel__row > div > span {
+  font-variant-numeric: tabular-nums;
 }

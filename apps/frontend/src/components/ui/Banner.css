@@ -1,0 +1,84 @@
+.ui-banner {
+  position: fixed;
+  top: max(var(--space-20), env(safe-area-inset-top, 0px));
+  right: max(var(--space-20), env(safe-area-inset-right, 0px));
+  z-index: 30;
+  width: min(24rem, calc(100% - 2 * var(--space-16)));
+  border-radius: var(--radius-default);
+  /* The sideways swipe belongs to the banner, not to the browser's history. */
+  overscroll-behavior-x: contain;
+  /* Vertical drags still scroll the page; horizontal ones dismiss. */
+  touch-action: pan-y;
+}
+
+/* The notice keeps its colors; here it is read whole and carries a close
+   button on the right. */
+.ui-banner .ui-banner__notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+  max-height: none;
+  overflow: visible;
+}
+
+.ui-banner .ui-banner__notice--solid {
+  color: var(--semantic-on-primary);
+  background-color: var(--tinta-700);
+  font-weight: 500;
+}
+
+.ui-banner__text {
+  min-width: 0;
+}
+
+.ui-banner__link {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ui-banner__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.ui-banner__close:hover {
+  opacity: 1;
+}
+
+.ui-banner__close svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Touch: hit areas of 44px that overlap the notice's padding, so the banner
+   keeps its height. */
+@media (pointer: coarse) {
+  .ui-banner__close {
+    width: var(--tap-size);
+    height: var(--tap-size);
+    margin: -12px -8px -12px 0;
+  }
+
+  .ui-banner__link {
+    padding: 14px 6px;
+    margin: -14px -6px;
+  }
+}

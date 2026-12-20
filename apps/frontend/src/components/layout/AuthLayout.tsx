@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BrandMark } from "../ui/BrandMark";
 import "./AuthLayout.css";
 
 interface AuthLayoutProps {
@@ -21,8 +22,13 @@ export function AuthLayout({
       <aside className="auth-layout__institutional">
         <div className="auth-layout__grid" aria-hidden="true" />
         <div className="auth-layout__brand">
-          <span className="auth-layout__brand-tag">SLOMP</span>
-          <span className="auth-layout__brand-name">Tributaria Predial</span>
+          <span className="auth-layout__mark" aria-hidden="true">
+            <BrandMark />
+          </span>
+          <span className="auth-layout__brand-text">
+            <span className="auth-layout__brand-tag">SLOMP</span>
+            <span className="auth-layout__brand-name">Tributaria Predial</span>
+          </span>
         </div>
       </aside>
 

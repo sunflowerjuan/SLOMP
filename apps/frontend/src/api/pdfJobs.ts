@@ -18,6 +18,8 @@ export interface PendingLiquidationCounts {
   documentType: PdfDocumentType;
   prescriptionRisk: number;
   normal: number;
+  // Of them, the resolutions not issued yet.
+  toIssue: { prescriptionRisk: number; normal: number };
 }
 
 export interface StartedPdfJob {
@@ -64,6 +66,25 @@ export function startLiquidationsJob(
   return request(municipalityPath("/pdf-jobs"), {
     method: "POST",
     body: { documentType: "LIQUIDACION", kind },
+    signal,
+  });
+}
+
+export interface IssuedResolutions {
+  kind: LiquidationKind;
+  resolutions: number;
+  settlements: number;
+}
+
+// Issues the pending resolutions of a kind without rendering or zipping them.
+// 404 NO_PENDING_LIQUIDATIONS when none is left to issue.
+export function issueLiquidationResolutions(
+  kind: LiquidationKind,
+  signal?: AbortSignal,
+): Promise<IssuedResolutions> {
+  return request(municipalityPath("/pdf-jobs/resolutions"), {
+    method: "POST",
+    body: { kind },
     signal,
   });
 }
