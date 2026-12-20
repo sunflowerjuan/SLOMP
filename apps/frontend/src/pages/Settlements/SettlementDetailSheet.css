@@ -138,6 +138,10 @@
   margin-top: var(--space-4);
 }
 
+.settlement-sheet__generate {
+  margin-top: var(--space-16);
+}
+
 .settlement-sheet__notice {
   margin-bottom: var(--space-16);
 }
