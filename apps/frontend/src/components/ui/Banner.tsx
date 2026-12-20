@@ -5,6 +5,10 @@ import { CloseIcon } from "./CloseIcon";
 import { Notice } from "./Notice";
 import "./Banner.css";
 
+// A banner that leaves by itself fades out slowly; one that is closed or swiped
+// leaves briskly, as the person has already decided.
+const AUTO_EXIT_MS = 450;
+
 interface BannerProps {
   // "solid": the dark blue of the old toast, white text, for a plain
   // confirmation.
@@ -36,7 +40,7 @@ export function Banner({
 
   useEffect(() => {
     if (variant === "error" || hovered) return;
-    const timer = setTimeout(dismiss, durationMs);
+    const timer = setTimeout(() => dismiss(AUTO_EXIT_MS), durationMs);
     return () => clearTimeout(timer);
   }, [variant, hovered, durationMs, message, dismiss]);
 
@@ -83,7 +87,7 @@ export function Banner({
           type="button"
           className="ui-banner__close"
           aria-label="Cerrar aviso"
-          onClick={dismiss}
+          onClick={() => dismiss()}
         >
           <CloseIcon />
         </button>

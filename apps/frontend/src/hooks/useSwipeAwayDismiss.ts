@@ -21,15 +21,16 @@ type MacWheelEvent = WheelEvent & {
 // `onDismiss`, before it springs back. Attach `ref`. The element needs
 // `touch-action: pan-y` so the browser leaves the horizontal drag to us.
 // `dismiss()` takes it away the same way without a gesture (a close button, a
-// timer): a short slide to the right while it fades, so it never just vanishes.
+// timer): a short slide to the right while it fades, so it never just vanishes;
+// `ms` sets how long it takes.
 export function useSwipeAwayDismiss<T extends HTMLElement>(
   onDismiss: () => void,
 ) {
   const ref = useRef<T>(null);
   const onDismissRef = useRef(onDismiss);
-  const leaveRef = useRef<(direction: 1 | -1, distance?: number) => void>(() =>
-    onDismissRef.current(),
-  );
+  const leaveRef = useRef<
+    (direction: 1 | -1, distance?: number, ms?: number) => void
+  >(() => onDismissRef.current());
 
   useEffect(() => {
     onDismissRef.current = onDismiss;
@@ -58,7 +59,11 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
       );
     }
 
-    function leave(direction: 1 | -1, distance = el!.offsetWidth + 24) {
+    function leave(
+      direction: 1 | -1,
+      distance = el!.offsetWidth + 24,
+      ms = EXIT_MS,
+    ) {
       if (gone) return;
       gone = true;
       clearTimeout(release);
@@ -66,10 +71,10 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
         onDismissRef.current();
         return;
       }
-      el!.style.transition = `transform ${EXIT_MS}ms var(--ease-out), opacity ${EXIT_MS}ms var(--ease-out)`;
+      el!.style.transition = `transform ${ms}ms var(--ease-out), opacity ${ms}ms var(--ease-out)`;
       el!.style.transform = `translateX(${direction * distance}px)`;
       el!.style.opacity = "0";
-      setTimeout(() => onDismissRef.current(), EXIT_MS);
+      setTimeout(() => onDismissRef.current(), ms);
     }
 
     function springBack() {
@@ -152,6 +157,6 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
     };
   }, []);
 
-  const dismiss = useCallback(() => leaveRef.current(1, 24), []);
+  const dismiss = useCallback((ms?: number) => leaveRef.current(1, 24, ms), []);
   return { ref, dismiss };
 }
