@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useTrackpadSwipeDismiss } from "../../hooks/useTrackpadSwipeDismiss";
+import { useSwipeAwayDismiss } from "../../hooks/useSwipeAwayDismiss";
 import { CloseIcon } from "./CloseIcon";
 import { Notice } from "./Notice";
 import "./Banner.css";
@@ -19,8 +19,9 @@ interface BannerProps {
 }
 
 // A notice that floats at the top right, so it never takes room from the
-// screen or moves what is on it. Stays while the pointer rests on it, and a
-// two-finger swipe to the right on a trackpad dismisses it.
+// screen or moves what is on it. Stays while the pointer rests on it or a
+// finger is down, and a swipe away dismisses it: two fingers to the right on a
+// trackpad, a drag to either side on a touch screen.
 export function Banner({
   variant,
   message,
@@ -29,7 +30,7 @@ export function Banner({
   durationMs = 6000,
 }: BannerProps) {
   const [hovered, setHovered] = useState(false);
-  const swipeRef = useTrackpadSwipeDismiss<HTMLDivElement>(onClose);
+  const swipeRef = useSwipeAwayDismiss<HTMLDivElement>(onClose);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -48,6 +49,15 @@ export function Banner({
       className="ui-banner"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onPointerDown={(event) => {
+        if (event.pointerType === "touch") setHovered(true);
+      }}
+      onPointerUp={(event) => {
+        if (event.pointerType === "touch") setHovered(false);
+      }}
+      onPointerCancel={(event) => {
+        if (event.pointerType === "touch") setHovered(false);
+      }}
     >
       <Notice
         variant={variant === "solid" ? "info" : variant}

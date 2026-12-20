@@ -7,6 +7,8 @@
   border-radius: var(--radius-default);
   /* The sideways swipe belongs to the banner, not to the browser's history. */
   overscroll-behavior-x: contain;
+  /* Vertical drags still scroll the page; horizontal ones dismiss. */
+  touch-action: pan-y;
 }
 
 /* The notice keeps its colors; here it is read whole and carries a close
@@ -64,4 +66,19 @@
 .ui-banner__close svg {
   width: 14px;
   height: 14px;
+}
+
+/* Touch: hit areas of 44px that overlap the notice's padding, so the banner
+   keeps its height. */
+@media (pointer: coarse) {
+  .ui-banner__close {
+    width: var(--tap-size);
+    height: var(--tap-size);
+    margin: -12px -8px -12px 0;
+  }
+
+  .ui-banner__link {
+    padding: 14px 6px;
+    margin: -14px -6px;
+  }
 }
