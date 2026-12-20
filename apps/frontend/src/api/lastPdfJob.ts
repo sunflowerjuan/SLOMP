@@ -1,5 +1,5 @@
 import { currentAdminSlug } from "../routes";
-import type { PdfDocumentType } from "./pdfJobs";
+import type { LiquidationKind, PdfDocumentType } from "./pdfJobs";
 
 // The last bulk job started or followed from this browser, per municipality
 // and document type (a municipality runs one job at a time, but the ZIP of
@@ -11,16 +11,27 @@ import type { PdfDocumentType } from "./pdfJobs";
 //
 // The key is built on every call from this tab's URL, like the HTTP client's
 // routes (null outside a municipality, where there is no panel to restore).
-function key(documentType: PdfDocumentType): string | null {
+//
+// Liquidations also keep one slot per kind: their two ZIPs are offered side by
+// side, so the last job of each kind has to be remembered, not only the last
+// one of the type.
+function key(
+  documentType: PdfDocumentType,
+  kind: LiquidationKind | null = null,
+): string | null {
   const slug = currentAdminSlug();
-  return slug ? `slomp.pdfJob.${slug}.${documentType}` : null;
+  if (!slug) return null;
+  return `slomp.pdfJob.${slug}.${documentType}${kind ? `.${kind}` : ""}`;
 }
 
 // localStorage can throw (private mode, blocked storage); without it, the
 // panel still follows the active job, it just can't bring back a finished one.
-export function readLastPdfJobId(documentType: PdfDocumentType): string | null {
+export function readLastPdfJobId(
+  documentType: PdfDocumentType,
+  kind: LiquidationKind | null = null,
+): string | null {
   try {
-    const current = key(documentType);
+    const current = key(documentType, kind);
     return current ? localStorage.getItem(current) : null;
   } catch {
     return null;
@@ -30,10 +41,13 @@ export function readLastPdfJobId(documentType: PdfDocumentType): string | null {
 export function rememberPdfJob(
   documentType: PdfDocumentType,
   jobId: string,
+  kind: LiquidationKind | null = null,
 ): void {
   try {
     const current = key(documentType);
     if (current) localStorage.setItem(current, jobId);
+    const ofKind = kind && key(documentType, kind);
+    if (ofKind) localStorage.setItem(ofKind, jobId);
   } catch {
     // Ignored: see comment above.
   }
@@ -42,12 +56,14 @@ export function rememberPdfJob(
 export function forgetPdfJob(
   documentType: PdfDocumentType,
   jobId: string,
+  kind: LiquidationKind | null = null,
 ): void {
   try {
-    const current = key(documentType);
     // Another tab may already be following a newer job.
-    if (current && localStorage.getItem(current) === jobId) {
-      localStorage.removeItem(current);
+    for (const current of [key(documentType), key(documentType, kind)]) {
+      if (current && localStorage.getItem(current) === jobId) {
+        localStorage.removeItem(current);
+      }
     }
   } catch {
     // Ignored: see comment above.

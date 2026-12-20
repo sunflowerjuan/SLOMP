@@ -70,13 +70,10 @@
   min-width: 0;
 }
 
-/* A long list of incomplete documents scrolls inside the panel, so the
-   fixed zone never takes over the screen. */
+/* The side panel is as tall as its content, so nothing in it scrolls or is
+   cut off. */
 .ui-screen__input-row > :not(:first-child) {
-  flex: 0 0 380px;
-  max-height: 45dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 0 0 35rem;
 }
 
 /* The upload area takes the height of the panel beside it. */

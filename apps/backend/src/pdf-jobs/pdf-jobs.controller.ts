@@ -22,6 +22,7 @@ import {
   CreatePdfJobDto,
   PendingPdfJobsQueryDto,
 } from './create-pdf-job.dto.js';
+import { IssueResolutionsDto } from './issue-resolutions.dto.js';
 import { jobView, PdfJobsService } from './pdf-jobs.service.js';
 
 @UseGuards(MunicipalityGuard)
@@ -51,6 +52,15 @@ export class PdfJobsController {
           body.settlementIds,
         )
       : this.jobs.create(municipality.id, user.id, body.kind);
+  }
+
+  // Issues the pending resolutions of a kind without rendering or zipping them.
+  @Post('resolutions')
+  issueResolutions(
+    @CurrentMunicipality() municipality: MunicipalityContext,
+    @Body() body: IssueResolutionsDto,
+  ) {
+    return this.jobs.issueResolutions(municipality.id, body.kind);
   }
 
   @Get('active')

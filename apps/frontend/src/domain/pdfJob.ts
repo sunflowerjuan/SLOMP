@@ -1,4 +1,5 @@
 import type { PdfJob, PdfJobStatus } from "../api/pdfJobs";
+import { formatNumber } from "../utils/formatCount";
 
 // How the panel reads a bulk PDF job (SL-121). Pure: no requests and no
 // clock, `now` comes from the caller.
@@ -87,4 +88,23 @@ export function incompleteDocuments(
       },
     ];
   });
+}
+
+const TIME_FORMATTER = new Intl.DateTimeFormat("es-CO", {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+// "disponible hasta las 4:35 p. m." ("la 1:35", in Spanish).
+export function availableUntil(expiresAt: string): string {
+  const date = new Date(expiresAt);
+  const article = date.getHours() % 12 === 1 ? "la" : "las";
+  return `disponible hasta ${article} ${TIME_FORMATTER.format(date)}`;
+}
+
+// What a job is doing, in one line: "Armando el ZIP…" or "230 de 510 PDF · 45%".
+export function pdfJobPhaseText(job: PdfJob, progress: number): string {
+  if (job.status === "PREPARING") return "Preparando…";
+  if (job.status === "ASSEMBLING") return "Armando el ZIP…";
+  return `${formatNumber(job.completedDocuments)} de ${formatNumber(job.totalDocuments)} PDF · ${progress}%`;
 }
