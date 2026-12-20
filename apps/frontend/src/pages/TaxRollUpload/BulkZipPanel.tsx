@@ -7,6 +7,7 @@ import {
 } from "../../api/pdfJobs";
 import type {
   LiquidationKind,
+  PdfJob,
   PendingLiquidationCounts,
 } from "../../api/pdfJobs";
 import { listTaxRollImports } from "../../api/taxRoll";
@@ -54,6 +55,11 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
   );
   const [notice, setNotice] = useState<ZipJobNotice | null>(null);
   const [issuing, setIssuing] = useState(false);
+  // Loads finished when each job of this visit started (jobId -> count).
+  const [startedAtLoads, setStartedAtLoads] = useState<Record<string, number>>(
+    {},
+  );
+  const loads = typeof refreshKey === "number" ? refreshKey : 0;
 
   const loadCounts = useCallback(async (signal?: AbortSignal) => {
     setCountsLoading(true);
@@ -120,13 +126,23 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
     pdfJob.discardFinished();
     setStartingKind(kind);
     try {
-      pdfJob.follow(await startLiquidationsJob(kind), kind);
+      const started = await startLiquidationsJob(kind);
+      pdfJob.follow(started, kind);
+      setStartedAtLoads((current) => ({ ...current, [started.jobId]: loads }));
     } catch (caught) {
       showFailure(caught);
       void loadCounts();
     } finally {
       setStartingKind(null);
     }
+  }
+
+  // Made in this visit: no load finished since. Brought back from an earlier
+  // one (a reload, another tab): not older than the last load in the history.
+  function isCurrent(made: PdfJob): boolean {
+    const startedAt = startedAtLoads[made.jobId];
+    if (startedAt !== undefined) return startedAt === loads;
+    return !lastImportAt || Date.parse(made.createdAt) >= lastImportAt;
   }
 
   const countOf = (kind: LiquidationKind) =>
@@ -174,16 +190,15 @@ export function BulkZipPanel({ refreshKey }: BulkZipPanelProps) {
         KINDS.map((kind) => {
           const count = countOf(kind) ?? 0;
           // The ZIP of this kind is downloaded instead of generated again for
-          // as long as it lasts, until a new tax roll is loaded.
-          const ready = pdfJob.zips[kind];
+          // as long as it lasts, until a tax roll is loaded after it: it then
+          // holds old data and stops being offered.
+          const made = pdfJob.zips[kind];
+          const ready = made && isCurrent(made) ? made : undefined;
           const zip = ready && {
             availableText: ready.expiresAt
               ? availableUntil(ready.expiresAt)
               : "",
-            upToDate:
-              lastImportAt !== undefined &&
-              (lastImportAt === null ||
-                Date.parse(ready.createdAt) >= lastImportAt),
+            upToDate: true,
             onDownload: () => void pdfJob.download(ready),
           };
           // Its job is running: the row shows it, with the time left.
