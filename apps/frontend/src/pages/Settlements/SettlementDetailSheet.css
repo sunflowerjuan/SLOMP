@@ -160,7 +160,8 @@
     bottom: max(var(--space-8), env(safe-area-inset-bottom, 0px));
     left: var(--space-8);
     width: auto;
-    max-height: calc(100dvh - var(--space-16));
+    /* With many periods it scrolls inside instead of covering the screen. */
+    max-height: 75dvh;
     /* Mobile: rises from the bottom edge and goes back down on close. */
     transform: translateY(calc(100% + var(--space-8)));
     /* Full-height travel: an ease-out front-loads ~80% of it into the first
