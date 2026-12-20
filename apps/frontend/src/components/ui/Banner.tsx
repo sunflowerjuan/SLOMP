@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSwipeAwayDismiss } from "../../hooks/useSwipeAwayDismiss";
 import { CloseIcon } from "./CloseIcon";
@@ -12,7 +12,8 @@ interface BannerProps {
   message: string;
   // A link after the text, e.g. "Ver detalle".
   action?: { label: string; onClick: () => void };
-  // Its time is up or it was closed: the owner stops showing it.
+  // Its time is up or it was closed: the owner stops showing it. Called after
+  // the banner has slid away.
   onClose: () => void;
   // An error stays until it is closed; the rest go away by themselves.
   durationMs?: number;
@@ -30,18 +31,14 @@ export function Banner({
   durationMs = 6000,
 }: BannerProps) {
   const [hovered, setHovered] = useState(false);
-  const swipeRef = useSwipeAwayDismiss<HTMLDivElement>(onClose);
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
+  const { ref: swipeRef, dismiss } =
+    useSwipeAwayDismiss<HTMLDivElement>(onClose);
 
   useEffect(() => {
     if (variant === "error" || hovered) return;
-    const timer = setTimeout(() => onCloseRef.current(), durationMs);
+    const timer = setTimeout(dismiss, durationMs);
     return () => clearTimeout(timer);
-  }, [variant, hovered, durationMs, message]);
+  }, [variant, hovered, durationMs, message, dismiss]);
 
   return createPortal(
     <div
@@ -86,7 +83,7 @@ export function Banner({
           type="button"
           className="ui-banner__close"
           aria-label="Cerrar aviso"
-          onClick={onClose}
+          onClick={dismiss}
         >
           <CloseIcon />
         </button>

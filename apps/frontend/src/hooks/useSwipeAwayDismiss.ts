@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 const DISTANCE = 0.3; // fraction of the width that commits the swipe
 const FLICK_SPEED = 0.5; // px/ms: a quick flick commits too
@@ -20,11 +20,16 @@ type MacWheelEvent = WheelEvent & {
 // The element follows the fingers; past the threshold it slides out and calls
 // `onDismiss`, before it springs back. Attach `ref`. The element needs
 // `touch-action: pan-y` so the browser leaves the horizontal drag to us.
+// `dismiss()` takes it away the same way without a gesture (a close button, a
+// timer): a short slide to the right while it fades, so it never just vanishes.
 export function useSwipeAwayDismiss<T extends HTMLElement>(
   onDismiss: () => void,
 ) {
   const ref = useRef<T>(null);
   const onDismissRef = useRef(onDismiss);
+  const leaveRef = useRef<(direction: 1 | -1, distance?: number) => void>(() =>
+    onDismissRef.current(),
+  );
 
   useEffect(() => {
     onDismissRef.current = onDismiss;
@@ -53,7 +58,8 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
       );
     }
 
-    function leave(direction: 1 | -1) {
+    function leave(direction: 1 | -1, distance = el!.offsetWidth + 24) {
+      if (gone) return;
       gone = true;
       clearTimeout(release);
       if (still.matches) {
@@ -61,7 +67,7 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
         return;
       }
       el!.style.transition = `transform ${EXIT_MS}ms var(--ease-out), opacity ${EXIT_MS}ms var(--ease-out)`;
-      el!.style.transform = `translateX(${direction * (el!.offsetWidth + 24)}px)`;
+      el!.style.transform = `translateX(${direction * distance}px)`;
       el!.style.opacity = "0";
       setTimeout(() => onDismissRef.current(), EXIT_MS);
     }
@@ -130,6 +136,7 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
       else springBack();
     }
 
+    leaveRef.current = leave;
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("pointerdown", onPointerDown);
     el.addEventListener("pointermove", onPointerMove);
@@ -145,5 +152,6 @@ export function useSwipeAwayDismiss<T extends HTMLElement>(
     };
   }, []);
 
-  return ref;
+  const dismiss = useCallback(() => leaveRef.current(1, 24), []);
+  return { ref, dismiss };
 }
