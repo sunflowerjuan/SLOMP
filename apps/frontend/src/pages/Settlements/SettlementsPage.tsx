@@ -58,7 +58,7 @@ export function SettlementsPage() {
   const [pdfError, setPdfError] = useState<string | null>(null);
   // What an action answered, as a banner that goes away by itself.
   const [toast, setToast] = useState<{
-    variant: "success" | "info";
+    variant: "success" | "info" | "solid";
     text: string;
   } | null>(null);
   const {
@@ -225,7 +225,7 @@ export function SettlementsPage() {
       triggerBrowserDownload(blob, fileName ?? "liquidacion.pdf");
       setIsPdfDialogOpen(false);
       setToast({
-        variant: "success",
+        variant: "solid",
         text: "PDF generado. La descarga comenzó.",
       });
       if (!sheetEntry.resolutionNumber) refreshResults();

@@ -6,7 +6,9 @@ import { Notice } from "./Notice";
 import "./Banner.css";
 
 interface BannerProps {
-  variant: "error" | "success" | "info";
+  // "solid": the dark blue of the old toast, white text, for a plain
+  // confirmation.
+  variant: "error" | "success" | "info" | "solid";
   message: string;
   // A link after the text, e.g. "Ver detalle".
   action?: { label: string; onClick: () => void };
@@ -47,7 +49,14 @@ export function Banner({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <Notice variant={variant} className="ui-banner__notice">
+      <Notice
+        variant={variant === "solid" ? "info" : variant}
+        className={
+          variant === "solid"
+            ? "ui-banner__notice ui-banner__notice--solid"
+            : "ui-banner__notice"
+        }
+      >
         <span className="ui-banner__text">
           {message}
           {action && (

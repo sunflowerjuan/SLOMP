@@ -20,6 +20,12 @@
   overflow: visible;
 }
 
+.ui-banner .ui-banner__notice--solid {
+  color: var(--semantic-on-primary);
+  background-color: var(--tinta-700);
+  font-weight: 500;
+}
+
 .ui-banner__text {
   min-width: 0;
 }
