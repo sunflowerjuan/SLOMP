@@ -128,14 +128,18 @@ export function TaxRollUploadPage() {
     try {
       const response = await importTaxRoll(file, false);
       setResult(response);
-      setSpentFile(file);
       // refreshHistory() handles its own errors (historyError state) and
       // never rejects -- intentionally fire-and-forget.
       void refreshHistory();
       // The backend leaves properties/periods that already had a current
-      // settlement untouched and reports them in `conflicts`.
+      // settlement untouched and reports them in `conflicts`: the file stays
+      // selected, as confirming the replacement sends it again.
       if (response.persisted.conflicts.length > 0) {
+        setSpentFile(file);
         setIsReplaceDialogOpen(true);
+      } else {
+        // Done: the upload area is free for the next one.
+        setFile(null);
       }
     } catch (caught) {
       handleFailure(caught);
@@ -158,6 +162,7 @@ export function TaxRollUploadPage() {
       setResult(await importTaxRoll(file, true, result?.importId));
       void refreshHistory();
       setIsReplaceDialogOpen(false);
+      setFile(null);
     } catch (caught) {
       setIsReplaceDialogOpen(false);
       handleFailure(caught);

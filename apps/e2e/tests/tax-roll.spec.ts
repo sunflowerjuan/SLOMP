@@ -87,10 +87,15 @@ test("un archivo rechazado queda en el área de carga y otro permite seguir @UAT
   await expect(process).toBeEnabled();
 });
 
-test("un Excel procesado no se vuelve a enviar @UAT-01", async ({ page }) => {
+test("un Excel procesado deja libre la zona de carga @UAT-01", async ({
+  page,
+}) => {
   await upload(page, "cartera-valida.xlsx");
   await expect(result(page)).toBeVisible();
 
+  // The file leaves the upload area, so it cannot be sent again and the next
+  // one can be chosen; the result stays on screen.
+  await expect(page.locator(".ui-dropzone__file-name")).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Procesar archivo" }),
   ).toBeDisabled();
