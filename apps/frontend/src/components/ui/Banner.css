@@ -4,8 +4,9 @@
   right: max(var(--space-20), env(safe-area-inset-right, 0px));
   z-index: 30;
   width: min(24rem, calc(100% - 2 * var(--space-16)));
-  box-shadow: var(--shadow-overlay);
   border-radius: var(--radius-default);
+  /* The sideways swipe belongs to the banner, not to the browser's history. */
+  overscroll-behavior-x: contain;
 }
 
 /* The notice keeps its colors; here it is read whole and carries a close

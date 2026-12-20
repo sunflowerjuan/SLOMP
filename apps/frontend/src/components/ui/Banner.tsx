@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTrackpadSwipeDismiss } from "../../hooks/useTrackpadSwipeDismiss";
 import { CloseIcon } from "./CloseIcon";
 import { Notice } from "./Notice";
 import "./Banner.css";
@@ -16,7 +17,8 @@ interface BannerProps {
 }
 
 // A notice that floats at the top right, so it never takes room from the
-// screen or moves what is on it. Stays while the pointer rests on it.
+// screen or moves what is on it. Stays while the pointer rests on it, and a
+// two-finger swipe to the right on a trackpad dismisses it.
 export function Banner({
   variant,
   message,
@@ -25,6 +27,7 @@ export function Banner({
   durationMs = 6000,
 }: BannerProps) {
   const [hovered, setHovered] = useState(false);
+  const swipeRef = useTrackpadSwipeDismiss<HTMLDivElement>(onClose);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -39,6 +42,7 @@ export function Banner({
 
   return createPortal(
     <div
+      ref={swipeRef}
       className="ui-banner"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
