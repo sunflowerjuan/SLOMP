@@ -146,6 +146,20 @@ export function SettlementDetailSheet({
                   </dd>
                 </div>
               )}
+            </dl>
+            {/* Above the periods: with many of them it would be out of sight. */}
+            {error && (
+              <Notice className="settlement-sheet__notice">{error}</Notice>
+            )}
+            <Button
+              fullWidth
+              size="lg"
+              loading={generating}
+              onClick={onGenerate}
+            >
+              {error ? "Reintentar" : "Generar PDF"}
+            </Button>
+            <dl className="settlement-sheet__details">
               <div>
                 <dt>Estado por periodo</dt>
                 <dd>
@@ -163,17 +177,6 @@ export function SettlementDetailSheet({
             {statusNotice && (
               <div className="settlement-sheet__notice">{statusNotice}</div>
             )}
-            {error && (
-              <Notice className="settlement-sheet__notice">{error}</Notice>
-            )}
-            <Button
-              fullWidth
-              size="lg"
-              loading={generating}
-              onClick={onGenerate}
-            >
-              {error ? "Reintentar" : "Generar PDF"}
-            </Button>
           </>
         )}
       </aside>
