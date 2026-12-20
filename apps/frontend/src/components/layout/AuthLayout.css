@@ -33,8 +33,30 @@
 .auth-layout__brand {
   position: relative;
   display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.auth-layout__brand-text {
+  display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/* The mark draws its own tile, which is the color of this band: a ring in the
+   primary blue keeps its edge visible. */
+.auth-layout__mark {
+  display: grid;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 25%;
+  outline: 2px solid var(--tinta-500);
+}
+
+.auth-layout__mark svg {
+  width: 100%;
+  height: 100%;
 }
 
 .auth-layout__brand-tag {
@@ -121,6 +143,11 @@
 
   .auth-layout__brand-tag {
     font-size: var(--text-2xl);
+  }
+
+  .auth-layout__mark {
+    width: 48px;
+    height: 48px;
   }
 
   .auth-layout__content {

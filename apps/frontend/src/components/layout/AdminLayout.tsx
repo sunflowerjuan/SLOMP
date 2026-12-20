@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { BrandMark } from "../ui/BrandMark";
 import { Icon } from "../ui/Icon";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { MEDIA } from "../../styles/breakpoints";
@@ -125,12 +126,7 @@ export function AdminLayout({
   const brand = (
     <>
       <span className="admin-layout__mark" aria-hidden="true">
-        <Icon box={24}>
-          <path d="M6 3h8l4 4v14H6z" />
-          <path d="M14 3v4h4" />
-          <circle cx="12" cy="14" r="2.6" />
-          <path d="M10.6 16.4L10 20l2-1 2 1-.6-3.6" />
-        </Icon>
+        <BrandMark />
       </span>
       <span className="admin-layout__brand">SLOMP</span>
     </>

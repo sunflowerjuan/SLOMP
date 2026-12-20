@@ -428,20 +428,17 @@ button.admin-layout__brand-button:active {
   }
 }
 
+/* The mark draws its own tile. */
 .admin-layout__mark {
   display: grid;
-  place-items: center;
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-ctl);
-  background-color: var(--tinta-700);
-  color: var(--semantic-on-primary);
 }
 
 .admin-layout__mark svg {
-  width: var(--space-24);
-  height: var(--space-24);
+  width: 100%;
+  height: 100%;
 }
 
 .admin-layout__brand {
