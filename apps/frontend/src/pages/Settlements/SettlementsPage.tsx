@@ -18,7 +18,7 @@ import { GeneratePdfDialog } from "../../components/ui/GeneratePdfDialog";
 import { Notice } from "../../components/ui/Notice";
 import { RetryNotice } from "../../components/ui/RetryNotice";
 import { Screen } from "../../components/ui/Screen";
-import { Toast } from "../../components/ui/Toast";
+import { Banner } from "../../components/ui/Banner";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useSlompsim } from "../../slompsim/useSlompsim";
 import { MEDIA } from "../../styles/breakpoints";
@@ -56,7 +56,11 @@ export function SettlementsPage() {
   const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  // What an action answered, as a banner that goes away by itself.
+  const [toast, setToast] = useState<{
+    variant: "success" | "info";
+    text: string;
+  } | null>(null);
   const {
     isOpen: slompsimOpen,
     close: closeSlompsim,
@@ -174,7 +178,7 @@ export function SettlementsPage() {
   ) {
     if (status === settlement.status) {
       setEditingId(null);
-      setToast("El estado no cambió.");
+      setToast({ variant: "info", text: "El estado no cambió." });
       return;
     }
 
@@ -193,9 +197,10 @@ export function SettlementsPage() {
         ),
       );
       setEditingId(null);
-      setToast(
-        `Estado del periodo ${settlement.period} actualizado a «${SETTLEMENT_STATUS_LABEL[status]}».`,
-      );
+      setToast({
+        variant: "success",
+        text: `Estado del periodo ${settlement.period} actualizado a «${SETTLEMENT_STATUS_LABEL[status]}».`,
+      });
     } catch (caught) {
       setFailedStatusChange({
         settlement,
@@ -219,7 +224,10 @@ export function SettlementsPage() {
       );
       triggerBrowserDownload(blob, fileName ?? "liquidacion.pdf");
       setIsPdfDialogOpen(false);
-      setToast("PDF generado. La descarga comenzó.");
+      setToast({
+        variant: "success",
+        text: "PDF generado. La descarga comenzó.",
+      });
       if (!sheetEntry.resolutionNumber) refreshResults();
     } catch (caught) {
       setPdfError(getErrorMessage(caught));
@@ -317,7 +325,14 @@ export function SettlementsPage() {
             onGenerate={handleGeneratePdf}
           />
 
-          <Toast message={toast} onExpire={() => setToast(null)} />
+          {toast && (
+            <Banner
+              variant={toast.variant}
+              message={toast.text}
+              durationMs={4000}
+              onClose={() => setToast(null)}
+            />
+          )}
         </>
       }
     >
